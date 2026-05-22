@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, KeyboardAvoidingView, Platform, TouchableWithoutFeedback, Keyboard, ScrollView, Alert } from 'react-native';
-import { theme } from '../../theme';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTheme } from '../../theme';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
 import { useAuthStore } from '../../store/useAuthStore';
+import { formatCpf, formatPhone } from '../../utils/masks';
 
 export const RegisterScreen = ({ navigation }) => {
   const [fullName, setFullName] = useState('');
@@ -13,6 +15,8 @@ export const RegisterScreen = ({ navigation }) => {
   const [password, setPassword] = useState('');
   
   const { register, isLoading } = useAuthStore();
+  const theme = useTheme();
+  const s = styles(theme);
 
   const handleRegister = async () => {
     if (!fullName || !email || !cpf || !phone || !password) {
@@ -26,7 +30,8 @@ export const RegisterScreen = ({ navigation }) => {
         email,
         cpf,
         phone,
-        password
+        password,
+        role: 'RENTER' // O backend exige que seja enviado a Role inicial
       });
       // User is authenticated by the store if successful
     } catch (e) {
@@ -35,19 +40,20 @@ export const RegisterScreen = ({ navigation }) => {
   };
 
   return (
+    <SafeAreaView style={s.container} edges={['top']}>
     <KeyboardAvoidingView 
-      style={styles.container}
+      style={s.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-        <ScrollView contentContainerStyle={styles.scroll}>
+        <ScrollView contentContainerStyle={s.scroll}>
           
-          <View style={styles.header}>
-            <Text style={styles.title}>Criar Conta</Text>
-            <Text style={styles.subtitle}>Junte-se ao LoCar.</Text>
+          <View style={s.header}>
+            <Text style={s.title}>Criar Conta</Text>
+            <Text style={s.subtitle}>Junte-se ao LoCar.</Text>
           </View>
 
-          <View style={styles.form}>
+          <View style={s.form}>
             <Input 
               label="Nome Completo"
               placeholder="Digite seu nome"
@@ -66,18 +72,20 @@ export const RegisterScreen = ({ navigation }) => {
             
             <Input 
               label="CPF"
-              placeholder="Apenas números"
+              placeholder="000.000.000-00"
               keyboardType="numeric"
+              maxLength={14}
               value={cpf}
-              onChangeText={setCpf}
+              onChangeText={(text) => setCpf(formatCpf(text))}
             />
             
             <Input 
               label="Telefone"
-              placeholder="(DD) 99999-9999"
+              placeholder="(00) 00000-0000"
               keyboardType="phone-pad"
+              maxLength={15}
               value={phone}
-              onChangeText={setPhone}
+              onChangeText={(text) => setPhone(formatPhone(text))}
             />
             
             <Input 
@@ -88,7 +96,7 @@ export const RegisterScreen = ({ navigation }) => {
               onChangeText={setPassword}
             />
             
-            <View style={styles.buttonContainer}>
+            <View style={s.buttonContainer}>
               <Button 
                 title="Cadastrar" 
                 onPress={handleRegister} 
@@ -106,13 +114,17 @@ export const RegisterScreen = ({ navigation }) => {
         </ScrollView>
       </TouchableWithoutFeedback>
     </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 };
 
-const styles = StyleSheet.create({
+const styles = (theme) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.surface,
+  },
+  flex: {
+    flex: 1,
   },
   scroll: {
     flexGrow: 1,

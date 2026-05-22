@@ -1,6 +1,6 @@
 import React from 'react';
 import { TouchableOpacity, Text, StyleSheet, ActivityIndicator } from 'react-native';
-import { theme } from '../theme';
+import { useTheme } from '../theme';
 
 export const Button = ({ 
   title, 
@@ -10,14 +10,16 @@ export const Button = ({
   disabled = false,
   style
 }) => {
+  const theme = useTheme();
+  const s = styles(theme);
   const isPrimary = variant === 'primary';
   
   return (
     <TouchableOpacity
       style={[
-        styles.container,
-        isPrimary ? styles.primary : styles.secondary,
-        disabled && styles.disabled,
+        s.container,
+        isPrimary ? s.primary : s.secondary,
+        disabled && s.disabled,
         style
       ]}
       onPress={onPress}
@@ -28,8 +30,8 @@ export const Button = ({
         <ActivityIndicator color={isPrimary ? theme.colors.textInverse : theme.colors.textPrimary} />
       ) : (
         <Text style={[
-          styles.text,
-          isPrimary ? styles.textPrimary : styles.textSecondary
+          s.text,
+          isPrimary ? s.textPrimary : s.textSecondary
         ]}>
           {title}
         </Text>
@@ -38,7 +40,7 @@ export const Button = ({
   );
 };
 
-const styles = StyleSheet.create({
+const styles = (theme) => StyleSheet.create({
   container: {
     height: 56,
     borderRadius: theme.borderRadius.m,

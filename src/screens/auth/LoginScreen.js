@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, KeyboardAvoidingView, Platform, TouchableWithoutFeedback, Keyboard, Alert } from 'react-native';
-import { theme } from '../../theme';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTheme } from '../../theme';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -9,6 +10,8 @@ export const LoginScreen = ({ navigation }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const { login, isLoading } = useAuthStore();
+  const theme = useTheme();
+  const s = styles(theme);
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -24,19 +27,20 @@ export const LoginScreen = ({ navigation }) => {
   };
 
   return (
+    <SafeAreaView style={s.container} edges={['top']}>
     <KeyboardAvoidingView 
-      style={styles.container}
+      style={s.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-        <View style={styles.content}>
+        <View style={s.content}>
           
-          <View style={styles.header}>
-            <Text style={styles.title}>LoCar</Text>
-            <Text style={styles.subtitle}>Sua viagem começa aqui.</Text>
+          <View style={s.header}>
+            <Text style={s.title}>LoCar</Text>
+            <Text style={s.subtitle}>Sua viagem começa aqui.</Text>
           </View>
 
-          <View style={styles.form}>
+          <View style={s.form}>
             <Input 
               label="Email"
               placeholder="Digite seu email"
@@ -54,7 +58,7 @@ export const LoginScreen = ({ navigation }) => {
               onChangeText={setPassword}
             />
             
-            <View style={styles.buttonContainer}>
+            <View style={s.buttonContainer}>
               <Button 
                 title="Entrar" 
                 onPress={handleLogin} 
@@ -72,13 +76,17 @@ export const LoginScreen = ({ navigation }) => {
         </View>
       </TouchableWithoutFeedback>
     </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 };
 
-const styles = StyleSheet.create({
+const styles = (theme) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.surface,
+  },
+  flex: {
+    flex: 1,
   },
   content: {
     flex: 1,

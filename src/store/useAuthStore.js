@@ -6,7 +6,8 @@ export const useAuthStore = create((set, get) => ({
   user: null,
   token: null,
   isAuthenticated: false,
-  isLoading: true,
+  isRestoring: true, // usado apenas para carregar a sessão no início
+  isLoading: false,  // usado para os botões de loading
   error: null,
   
   // Available modes: 'RENTER' (Locatário) or 'OWNER' (Locador)
@@ -25,10 +26,10 @@ export const useAuthStore = create((set, get) => ({
         set({ token });
         await get().fetchProfile();
       } else {
-        set({ isLoading: false });
+        set({ isRestoring: false });
       }
     } catch (error) {
-      set({ isLoading: false });
+      set({ isRestoring: false });
     }
   },
 
@@ -70,8 +71,16 @@ export const useAuthStore = create((set, get) => ({
         isLoading: false 
       });
     } catch (error) {
+      const apiData = error.response?.data;
+      let errorMessage = apiData?.message || 'Erro ao cadastrar';
+      
+      // Se houver erros específicos de campos da validação do Spring Boot, junta todos para exibir
+      if (apiData?.errors && apiData.errors.length > 0) {
+        errorMessage = apiData.errors.map(err => err.message).join('\n');
+      }
+
       set({ 
-        error: error.response?.data?.message || 'Erro ao cadastrar', 
+        error: errorMessage, 
         isLoading: false 
       });
       throw error;
@@ -84,7 +93,7 @@ export const useAuthStore = create((set, get) => ({
       set({ 
         user: response.data, 
         isAuthenticated: true,
-        isLoading: false 
+        isRestoring: false 
       });
     } catch (error) {
       await SecureStore.deleteItemAsync('locar_jwt');
@@ -92,7 +101,7 @@ export const useAuthStore = create((set, get) => ({
         user: null, 
         token: null, 
         isAuthenticated: false, 
-        isLoading: false 
+        isRestoring: false 
       });
     }
   },

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Image } from 'react-native';
-import { theme } from '../../theme';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTheme } from '../../theme';
 import { apiClient } from '../../api/client';
 import { Button } from '../../components/Button';
 
@@ -8,6 +9,8 @@ export const VehicleDetailsScreen = ({ route, navigation }) => {
   const { vehicleId } = route.params;
   const [vehicle, setVehicle] = useState(null);
   const [loading, setLoading] = useState(true);
+  const theme = useTheme();
+  const s = styles(theme);
 
   useEffect(() => {
     fetchDetails();
@@ -26,8 +29,8 @@ export const VehicleDetailsScreen = ({ route, navigation }) => {
 
   if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color={theme.colors.primary} />
+      <View style={[s.center, { backgroundColor: theme.colors.surface }]}>
+        <ActivityIndicator size="large" color={theme.colors.accent} />
       </View>
     );
   }
@@ -35,45 +38,45 @@ export const VehicleDetailsScreen = ({ route, navigation }) => {
   if (!vehicle) return null;
 
   return (
-    <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scroll}>
+    <SafeAreaView style={s.container} edges={['top']}>
+      <ScrollView contentContainerStyle={s.scroll}>
         {/* Placeholder for Vehicle Image */}
-        <View style={styles.imagePlaceholder}>
-          <Text style={styles.imageText}>{vehicle.brand} {vehicle.model}</Text>
+        <View style={s.imagePlaceholder}>
+          <Text style={s.imageText}>{vehicle.brand} {vehicle.model}</Text>
         </View>
 
-        <View style={styles.content}>
-          <View style={styles.headerRow}>
+        <View style={s.content}>
+          <View style={s.headerRow}>
             <View>
-              <Text style={styles.title}>{vehicle.brand} {vehicle.model}</Text>
-              <Text style={styles.subtitle}>{vehicle.year} • {vehicle.category}</Text>
+              <Text style={s.title}>{vehicle.brand} {vehicle.model}</Text>
+              <Text style={s.subtitle}>{vehicle.year} • {vehicle.category}</Text>
             </View>
-            <View style={styles.priceTag}>
-              <Text style={styles.priceValue}>R$ {vehicle.dailyRate}</Text>
-              <Text style={styles.priceLabel}>/dia</Text>
+            <View style={s.priceTag}>
+              <Text style={s.priceValue}>R$ {vehicle.dailyRate}</Text>
+              <Text style={s.priceLabel}>/dia</Text>
             </View>
           </View>
 
-          <View style={styles.divider} />
+          <View style={s.divider} />
 
-          <Text style={styles.sectionTitle}>Placa</Text>
-          <Text style={styles.body}>{vehicle.licensePlate}</Text>
+          <Text style={s.sectionTitle}>Placa</Text>
+          <Text style={s.body}>{vehicle.licensePlate}</Text>
           
           {/* Owner details could go here */}
         </View>
       </ScrollView>
       
-      <View style={styles.footer}>
+      <View style={s.footer}>
         <Button 
           title="Continuar para Reserva"
           onPress={() => navigation.navigate('Checkout', { vehicle })}
         />
       </View>
-    </View>
+    </SafeAreaView>
   );
 };
 
-const styles = StyleSheet.create({
+const styles = (theme) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.surface,
@@ -117,7 +120,7 @@ const styles = StyleSheet.create({
   },
   priceValue: {
     ...theme.typography.h3,
-    color: theme.colors.primary,
+    color: theme.colors.accent,
   },
   priceLabel: {
     ...theme.typography.caption,

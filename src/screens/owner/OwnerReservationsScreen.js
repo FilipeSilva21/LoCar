@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity } from 'react-native';
-import { theme } from '../../theme';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTheme } from '../../theme';
 import { apiClient } from '../../api/client';
 import { useAuthStore } from '../../store/useAuthStore';
 
@@ -8,6 +9,8 @@ export const OwnerReservationsScreen = ({ navigation }) => {
   const { user } = useAuthStore();
   const [reservations, setReservations] = useState([]);
   const [loading, setLoading] = useState(true);
+  const theme = useTheme();
+  const s = styles(theme);
 
   useEffect(() => {
     fetchReservations();
@@ -16,8 +19,6 @@ export const OwnerReservationsScreen = ({ navigation }) => {
   const fetchReservations = async () => {
     try {
       setLoading(true);
-      // In a real scenario we might have an endpoint /users/me/owner/reservations
-      // Using mock empty list for now until API is called correctly
       const response = await apiClient.get('/reservations', { params: { ownerId: user.id } });
       setReservations(response.data);
     } catch (e) {
@@ -30,55 +31,55 @@ export const OwnerReservationsScreen = ({ navigation }) => {
 
   const renderItem = ({ item }) => (
     <TouchableOpacity 
-      style={styles.card}
-      onPress={() => { /* Navigate to reservation details/chat */ }}
+      style={s.card}
+      onPress={() => navigation.navigate('ReservationDetails', { reservation: item })}
     >
-      <View style={styles.cardHeader}>
-        <Text style={styles.vehicleName}>{item.vehicle.brand} {item.vehicle.model}</Text>
-        <View style={styles.statusBadge}>
-          <Text style={styles.statusText}>{item.status}</Text>
+      <View style={s.cardHeader}>
+        <Text style={s.vehicleName}>{item.vehicle.brand} {item.vehicle.model}</Text>
+        <View style={s.statusBadge}>
+          <Text style={s.statusText}>{item.status}</Text>
         </View>
       </View>
-      <Text style={styles.clientText}>Locatário: {item.renter.fullName}</Text>
-      <Text style={styles.dateText}>
+      <Text style={s.clientText}>Locatário: {item.renter.fullName}</Text>
+      <Text style={s.dateText}>
         {new Date(item.startTime).toLocaleDateString()} a {new Date(item.endTime).toLocaleDateString()}
       </Text>
-      <Text style={styles.priceText}>Ganho estimado: R$ {item.totalAmount}</Text>
+      <Text style={s.priceText}>Ganho estimado: R$ {item.totalAmount}</Text>
     </TouchableOpacity>
   );
 
   if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color={theme.colors.primary} />
+      <View style={[s.center, { backgroundColor: theme.colors.background }]}>
+        <ActivityIndicator size="large" color={theme.colors.accent} />
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Reservas Recebidas</Text>
+    <SafeAreaView style={s.container} edges={['top']}>
+      <Text style={s.title}>Reservas Recebidas</Text>
       {reservations.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <Text style={styles.emptyText}>Nenhuma reserva no momento.</Text>
+        <View style={s.emptyContainer}>
+          <Text style={s.emptyText}>Nenhuma reserva no momento.</Text>
         </View>
       ) : (
         <FlatList
           data={reservations}
           keyExtractor={item => item.id}
           renderItem={renderItem}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={s.list}
         />
       )}
-    </View>
+    </SafeAreaView>
   );
 };
 
-const styles = StyleSheet.create({
+const styles = (theme) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,
-    paddingTop: theme.spacing.xl, // For iOS safe area simulation if not using SafeView
+    paddingTop: theme.spacing.m,
   },
   center: {
     flex: 1,

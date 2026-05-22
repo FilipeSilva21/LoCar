@@ -1,6 +1,7 @@
-import { colors } from './colors';
+import { lightColors, darkColors } from './colors';
+import { useThemeStore } from '../store/useThemeStore';
 
-export const theme = {
+const buildTheme = (colors) => ({
   colors,
   spacing: {
     xs: 4,
@@ -51,4 +52,14 @@ export const theme = {
       color: colors.textInverse,
     }
   }
+});
+
+// Tema estático default (para imports simples fora de componentes React)
+export const theme = buildTheme(lightColors);
+
+// Hook React para tema reativo ao dark/light mode
+export const useTheme = () => {
+  const mode = useThemeStore((state) => state.mode);
+  const colors = mode === 'dark' ? darkColors : lightColors;
+  return buildTheme(colors);
 };

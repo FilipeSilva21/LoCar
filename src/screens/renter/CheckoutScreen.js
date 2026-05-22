@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Alert, Linking } from 'react-native';
-import { theme } from '../../theme';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTheme } from '../../theme';
 import { Button } from '../../components/Button';
 import { apiClient } from '../../api/client';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -10,6 +11,8 @@ export const CheckoutScreen = ({ route, navigation }) => {
   const { user } = useAuthStore();
   const [loading, setLoading] = useState(false);
   const [reservationResponse, setReservationResponse] = useState(null);
+  const theme = useTheme();
+  const s = styles(theme);
 
   // Hardcoded for demo purposes (e.g., 2 days)
   const days = 2;
@@ -53,9 +56,9 @@ export const CheckoutScreen = ({ route, navigation }) => {
 
   if (reservationResponse) {
     return (
-      <View style={styles.center}>
-        <Text style={styles.title}>Reserva Solicitada!</Text>
-        <Text style={[styles.subtitle, { textAlign: 'center', marginVertical: theme.spacing.l }]}>
+      <SafeAreaView style={s.center} edges={['top']}>
+        <Text style={s.title}>Reserva Solicitada!</Text>
+        <Text style={[s.subtitle, { textAlign: 'center', marginVertical: theme.spacing.l }]}>
           Pague agora via Mercado Pago para confirmar sua reserva.
         </Text>
         <Button 
@@ -68,54 +71,54 @@ export const CheckoutScreen = ({ route, navigation }) => {
           onPress={() => Alert.alert('Pix Copiado!', reservationResponse.paymentIntent.pixPayload)}
           style={{ marginTop: theme.spacing.m }}
         />
-      </View>
+      </SafeAreaView>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <Text style={styles.title}>Resumo da Reserva</Text>
+    <SafeAreaView style={s.container} edges={['top']}>
+      <ScrollView contentContainerStyle={s.scroll}>
+        <Text style={s.title}>Resumo da Reserva</Text>
         
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>{vehicle.brand} {vehicle.model}</Text>
-          <Text style={styles.body}>{days} diárias</Text>
+        <View style={s.card}>
+          <Text style={s.cardTitle}>{vehicle.brand} {vehicle.model}</Text>
+          <Text style={s.body}>{days} diárias</Text>
         </View>
 
-        <View style={styles.summaryBox}>
-          <View style={styles.row}>
-            <Text style={styles.body}>Subtotal ({days}x R$ {vehicle.dailyRate})</Text>
-            <Text style={styles.body}>R$ {subtotal.toFixed(2)}</Text>
+        <View style={s.summaryBox}>
+          <View style={s.row}>
+            <Text style={s.body}>Subtotal ({days}x R$ {vehicle.dailyRate})</Text>
+            <Text style={s.body}>R$ {subtotal.toFixed(2)}</Text>
           </View>
-          <View style={styles.row}>
-            <Text style={styles.body}>Taxa do App</Text>
-            <Text style={styles.body}>R$ {platformFee.toFixed(2)}</Text>
+          <View style={s.row}>
+            <Text style={s.body}>Taxa do App</Text>
+            <Text style={s.body}>R$ {platformFee.toFixed(2)}</Text>
           </View>
-          <View style={styles.divider} />
-          <View style={styles.row}>
-            <Text style={styles.totalText}>Total</Text>
-            <Text style={styles.totalText}>R$ {total.toFixed(2)}</Text>
+          <View style={s.divider} />
+          <View style={s.row}>
+            <Text style={s.totalText}>Total</Text>
+            <Text style={s.totalText}>R$ {total.toFixed(2)}</Text>
           </View>
         </View>
         
-        <Text style={styles.disclaimer}>
+        <Text style={s.disclaimer}>
           Ao confirmar, você concorda com os termos de responsabilidade civil e política de cancelamento (30% de multa se &lt; 24h).
         </Text>
 
       </ScrollView>
       
-      <View style={styles.footer}>
+      <View style={s.footer}>
         <Button 
           title="Confirmar e Pagar"
           onPress={handleReserve}
           loading={loading}
         />
       </View>
-    </View>
+    </SafeAreaView>
   );
 };
 
-const styles = StyleSheet.create({
+const styles = (theme) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,

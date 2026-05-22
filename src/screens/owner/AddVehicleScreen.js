@@ -1,58 +1,171 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, Alert, KeyboardAvoidingView, Platform, TouchableWithoutFeedback, Keyboard } from 'react-native';
-import { theme } from '../../theme';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTheme } from '../../theme';
 import { Input } from '../../components/Input';
+import { Select } from '../../components/Select';
 import { Button } from '../../components/Button';
 import { apiClient } from '../../api/client';
 
 export const AddVehicleScreen = ({ navigation }) => {
-  const [brand, setBrand] = useState('');
-  const [model, setModel] = useState('');
-  const [year, setYear] = useState('');
+  const [brands, setBrands] = useState([]);
+  const [models, setModels] = useState([]);
+  const [years, setYears] = useState([]);
+
+  const [selectedBrandCode, setSelectedBrandCode] = useState('');
+  const [selectedModelCode, setSelectedModelCode] = useState('');
+  const [selectedYearCode, setSelectedYearCode] = useState('');
+
   const [licensePlate, setLicensePlate] = useState('');
   const [dailyRate, setDailyRate] = useState('');
-  
-  const [loading, setLoading] = useState(false);
+
+  const [loadingBrands, setLoadingBrands] = useState(false);
+  const [loadingModels, setLoadingModels] = useState(false);
+  const [loadingYears, setLoadingYears] = useState(false);
+  const [loadingCategory, setLoadingCategory] = useState(false);
+  const [saving, setSaving] = useState(false);
+
   const [suggestedCategory, setSuggestedCategory] = useState(null);
 
+  const theme = useTheme();
+  const s = styles(theme);
+
+  // Load brands on mount
+  useEffect(() => {
+    fetchBrands();
+  }, []);
+
+  const fetchBrands = async () => {
+    try {
+      setLoadingBrands(true);
+      const res = await apiClient.get('/fipe/brands');
+      setBrands(res.data);
+    } catch (e) {
+      console.error('Error fetching brands', e);
+      Alert.alert('Erro', 'Não foi possível carregar as marcas.');
+    } finally {
+      setLoadingBrands(false);
+    }
+  };
+
+  const handleBrandChange = async (code) => {
+    setSelectedBrandCode(code);
+    setSelectedModelCode('');
+    setSelectedYearCode('');
+    setModels([]);
+    setYears([]);
+    setSuggestedCategory(null);
+
+    if (!code) return;
+
+    try {
+      setLoadingModels(true);
+      const res = await apiClient.get(`/fipe/brands/${code}/models`);
+      setModels(res.data);
+    } catch (e) {
+      console.error('Error fetching models', e);
+      Alert.alert('Erro', 'Não foi possível carregar os modelos.');
+    } finally {
+      setLoadingModels(false);
+    }
+  };
+
+  const handleModelChange = async (code) => {
+    setSelectedModelCode(code);
+    setSelectedYearCode('');
+    setYears([]);
+    setSuggestedCategory(null);
+
+    if (!code) return;
+
+    try {
+      setLoadingYears(true);
+      const res = await apiClient.get(`/fipe/brands/${selectedBrandCode}/models/${code}/years`);
+      setYears(res.data);
+    } catch (e) {
+      console.error('Error fetching years', e);
+      Alert.alert('Erro', 'Não foi possível carregar os anos.');
+    } finally {
+      setLoadingYears(false);
+    }
+  };
+
+  const handleYearChange = (code) => {
+    setSelectedYearCode(code);
+    setSuggestedCategory(null);
+  };
+
+  // Convert states to options
+  const brandOptions = useMemo(() => brands.map(b => ({ label: b.nome || b.name || '', value: b.codigo || b.code || '' })), [brands]);
+  const modelOptions = useMemo(() => models.map(m => ({ label: m.nome || m.name || '', value: m.codigo || m.code || '' })), [models]);
+  const yearOptions = useMemo(() => years.map(y => ({ label: y.nome || y.name || '', value: y.codigo || y.code || '' })), [years]);
+
+  // Find names for POST request
+  const getSelectedNames = () => {
+    const b = brands.find(x => (x.codigo || x.code) === selectedBrandCode);
+    const m = models.find(x => (x.codigo || x.code) === selectedModelCode);
+    const y = years.find(x => (x.codigo || x.code) === selectedYearCode);
+
+    // Ano da FIPE costuma vir como "2015 Gasolina". Pegamos só o número.
+    let yearNum = 0;
+    const yName = y ? (y.nome || y.name) : '';
+    if (yName) {
+      const match = yName.match(/\d{4}/);
+      if (match) yearNum = parseInt(match[0], 10);
+    }
+
+    return {
+      brandName: b ? (b.nome || b.name) : '',
+      modelName: m ? (m.nome || m.name) : '',
+      yearNum
+    };
+  };
+
   const handleSuggestCategory = async () => {
-    if (!brand || !model || !year) {
+    const { brandName, modelName, yearNum } = getSelectedNames();
+
+    if (!brandName || !modelName || !yearNum) {
       Alert.alert('Aviso', 'Preencha marca, modelo e ano primeiro.');
       return;
     }
-    
+
     try {
-      setLoading(true);
-      const res = await apiClient.post('/vehicles/categories/suggest', {
-        brand,
-        model,
-        year: parseInt(year)
+      setLoadingCategory(true);
+      const res = await apiClient.get('/vehicles/categories/suggest', {
+        params: {
+          brand: brandName,
+          model: modelName,
+          year: yearNum
+        }
       });
-      setSuggestedCategory(res.data.category);
-      Alert.alert('Categoria Sugerida', `Seu veículo se enquadra na categoria: ${res.data.category}`);
+      setSuggestedCategory(res.data.recommendedCategory);
+      //const priceMsg = res.data.fipePrice ? `\nValor FIPE: R$ ${res.data.fipePrice}` : '';
+      Alert.alert('Categoria Sugerida', `Categoria: ${res.data.recommendedCategory}`);
     } catch (e) {
-      console.error(e);
+      console.error('Erro ao sugerir categoria:', e);
       Alert.alert('Erro', 'Não foi possível sugerir uma categoria.');
     } finally {
-      setLoading(false);
+      setLoadingCategory(false);
     }
   };
 
   const handleSave = async () => {
-    if (!brand || !model || !year || !licensePlate || !dailyRate || !suggestedCategory) {
+    const { brandName, modelName, yearNum } = getSelectedNames();
+
+    if (!brandName || !modelName || !yearNum || !licensePlate || !dailyRate || !suggestedCategory) {
       Alert.alert('Erro', 'Preencha todos os campos e obtenha a sugestão de categoria.');
       return;
     }
 
     try {
-      setLoading(true);
+      setSaving(true);
       await apiClient.post('/vehicles', {
-        brand,
-        model,
-        year: parseInt(year),
+        brand: brandName,
+        model: modelName,
+        year: yearNum,
         licensePlate,
         dailyRate: parseFloat(dailyRate),
-        category: suggestedCategory
+        selectedCategory: suggestedCategory // O request DTO usa "selectedCategory"
       });
       Alert.alert('Sucesso', 'Veículo cadastrado!');
       navigation.goBack();
@@ -60,50 +173,82 @@ export const AddVehicleScreen = ({ navigation }) => {
       console.error(e);
       Alert.alert('Erro', 'Não foi possível cadastrar o veículo.');
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
   return (
-    <KeyboardAvoidingView 
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
-      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-        <ScrollView contentContainerStyle={styles.scroll}>
-          <Text style={styles.title}>Cadastrar Veículo</Text>
-          
-          <View style={styles.form}>
-            <Input label="Marca" placeholder="Ex: Toyota" value={brand} onChangeText={setBrand} />
-            <Input label="Modelo" placeholder="Ex: Corolla" value={model} onChangeText={setModel} />
-            <Input label="Ano" placeholder="Ex: 2022" keyboardType="numeric" value={year} onChangeText={setYear} />
-            
-            <View style={styles.categoryBox}>
-              <Text style={styles.categoryLabel}>Categoria do Veículo:</Text>
-              <Text style={styles.categoryValue}>{suggestedCategory || 'Não definida'}</Text>
-              <Button 
-                title="Sugerir Categoria" 
-                variant="secondary" 
-                onPress={handleSuggestCategory}
-                loading={loading}
+    <SafeAreaView style={s.safeArea} edges={['top']}>
+      <KeyboardAvoidingView
+        style={s.container}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+          <ScrollView contentContainerStyle={s.scroll}>
+            <Text style={s.title}>Cadastrar Veículo</Text>
+
+            <View style={s.form}>
+              <Select
+                label="Marca"
+                placeholder="Selecione a marca..."
+                options={brandOptions}
+                value={selectedBrandCode}
+                onValueChange={handleBrandChange}
+                loading={loadingBrands}
+                searchable
               />
+
+              <Select
+                label="Modelo"
+                placeholder={selectedBrandCode ? "Selecione o modelo..." : "Selecione a marca primeiro"}
+                options={modelOptions}
+                value={selectedModelCode}
+                onValueChange={handleModelChange}
+                loading={loadingModels}
+                searchable
+              />
+
+              <Select
+                label="Ano"
+                placeholder={selectedModelCode ? "Selecione o ano..." : "Selecione o modelo primeiro"}
+                options={yearOptions}
+                value={selectedYearCode}
+                onValueChange={handleYearChange}
+                loading={loadingYears}
+              />
+
+              <View style={s.categoryBox}>
+                <Text style={s.categoryLabel}>Categoria do Veículo:</Text>
+                <Text style={s.categoryValue}>{suggestedCategory || 'Não definida'}</Text>
+                <Button
+                  title="Sugerir Categoria"
+                  variant="secondary"
+                  onPress={handleSuggestCategory}
+                  loading={loadingCategory}
+                  disabled={!selectedBrandCode || !selectedModelCode || !selectedYearCode}
+                />
+              </View>
+
+              <Input label="Placa" placeholder="Ex: ABC1D23" autoCapitalize="characters" value={licensePlate} onChangeText={setLicensePlate} />
+              <Input label="Valor da Diária (R$)" placeholder="Ex: 150.00" keyboardType="decimal-pad" value={dailyRate} onChangeText={setDailyRate} />
+
             </View>
+          </ScrollView>
+        </TouchableWithoutFeedback>
 
-            <Input label="Placa" placeholder="Ex: ABC1D23" autoCapitalize="characters" value={licensePlate} onChangeText={setLicensePlate} />
-            <Input label="Valor da Diária (R$)" placeholder="Ex: 150.00" keyboardType="decimal-pad" value={dailyRate} onChangeText={setDailyRate} />
-
-          </View>
-        </ScrollView>
-      </TouchableWithoutFeedback>
-
-      <View style={styles.footer}>
-        <Button title="Salvar Veículo" onPress={handleSave} loading={loading} />
-      </View>
-    </KeyboardAvoidingView>
+        <View style={s.footer}>
+          <Button title="Salvar Veículo" onPress={handleSave} loading={saving} />
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 };
 
-const styles = StyleSheet.create({
+const styles = (theme) => StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: theme.colors.surface,
+  },
   container: {
     flex: 1,
     backgroundColor: theme.colors.surface,

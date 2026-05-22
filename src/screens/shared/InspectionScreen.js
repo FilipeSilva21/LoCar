@@ -1,22 +1,24 @@
 import React, { useState, useRef } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert, Image, ScrollView } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { theme } from '../../theme';
+import { useTheme } from '../../theme';
 import { Button } from '../../components/Button';
 import { apiClient } from '../../api/client';
 
 const REQUIRED_PHOTOS = ['Frente', 'Traseira', 'Lateral Esquerda', 'Lateral Direita', 'Painel', 'Teto'];
 
 export const InspectionScreen = ({ route, navigation }) => {
-  // const { reservationId, type } = route.params; // type = 'CHECK_IN' | 'CHECK_OUT'
-  const reservationId = 'mocked-res-id';
-  const type = 'CHECK_IN';
+  const { reservationId, type: inspectionType } = route?.params || {};
+  const actualReservationId = reservationId || 'mocked-res-id';
+  const type = inspectionType || 'CHECK_IN';
 
   const [permission, requestPermission] = useCameraPermissions();
   const [photos, setPhotos] = useState({});
   const [currentStep, setCurrentStep] = useState(0);
   const [loading, setLoading] = useState(false);
   const cameraRef = useRef(null);
+  const theme = useTheme();
+  const s = styles(theme);
 
   if (!permission) {
     return <View />;
@@ -24,9 +26,9 @@ export const InspectionScreen = ({ route, navigation }) => {
 
   if (!permission.granted) {
     return (
-      <View style={styles.center}>
-        <Text style={styles.title}>Acesso à Câmera Necessário</Text>
-        <Text style={styles.subtitle}>Precisamos da sua câmera para realizar a vistoria do veículo.</Text>
+      <View style={s.center}>
+        <Text style={s.title}>Acesso à Câmera Necessário</Text>
+        <Text style={s.subtitle}>Precisamos da sua câmera para realizar a vistoria do veículo.</Text>
         <Button title="Conceder Permissão" onPress={requestPermission} />
       </View>
     );
@@ -73,7 +75,7 @@ export const InspectionScreen = ({ route, navigation }) => {
         });
       });
 
-      await apiClient.post(`/reservations/${reservationId}/inspections`, formData, {
+      await apiClient.post(`/reservations/${actualReservationId}/inspections`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       
@@ -90,33 +92,33 @@ export const InspectionScreen = ({ route, navigation }) => {
   const isFinished = currentStep === REQUIRED_PHOTOS.length - 1 && photos[REQUIRED_PHOTOS[currentStep]];
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Vistoria: {type}</Text>
-        <Text style={styles.subtitle}>Passo {currentStep + 1} de {REQUIRED_PHOTOS.length}: Foto da {REQUIRED_PHOTOS[currentStep]}</Text>
+    <View style={s.container}>
+      <View style={s.header}>
+        <Text style={s.title}>Vistoria: {type === 'CHECK_IN' ? 'Check-in' : 'Check-out'}</Text>
+        <Text style={s.subtitle}>Passo {currentStep + 1} de {REQUIRED_PHOTOS.length}: Foto da {REQUIRED_PHOTOS[currentStep]}</Text>
       </View>
 
       {!isFinished && (
-        <View style={styles.cameraContainer}>
-          <CameraView style={styles.camera} ref={cameraRef} facing="back">
-            <View style={styles.overlay}>
-              <View style={styles.frame} />
+        <View style={s.cameraContainer}>
+          <CameraView style={s.camera} ref={cameraRef} facing="back">
+            <View style={s.overlay}>
+              <View style={s.frame} />
             </View>
           </CameraView>
-          <TouchableOpacity style={styles.captureButton} onPress={handleTakePicture}>
-            <View style={styles.captureInner} />
+          <TouchableOpacity style={s.captureButton} onPress={handleTakePicture}>
+            <View style={s.captureInner} />
           </TouchableOpacity>
         </View>
       )}
 
       {isFinished && (
-        <ScrollView style={styles.previewContainer}>
-          <Text style={styles.title}>Resumo da Vistoria</Text>
-          <View style={styles.grid}>
+        <ScrollView style={s.previewContainer}>
+          <Text style={s.title}>Resumo da Vistoria</Text>
+          <View style={s.grid}>
             {REQUIRED_PHOTOS.map(label => (
-              <View key={label} style={styles.gridItem}>
-                <Image source={{ uri: photos[label] }} style={styles.thumb} />
-                <Text style={styles.thumbLabel}>{label}</Text>
+              <View key={label} style={s.gridItem}>
+                <Image source={{ uri: photos[label] }} style={s.thumb} />
+                <Text style={s.thumbLabel}>{label}</Text>
               </View>
             ))}
           </View>
@@ -132,7 +134,7 @@ export const InspectionScreen = ({ route, navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = (theme) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.surface,
@@ -142,6 +144,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: theme.spacing.xl,
+    backgroundColor: theme.colors.surface,
   },
   header: {
     padding: theme.spacing.l,

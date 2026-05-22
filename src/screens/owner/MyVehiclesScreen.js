@@ -1,86 +1,92 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity } from 'react-native';
-import { theme } from '../../theme';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTheme } from '../../theme';
 import { apiClient } from '../../api/client';
 import { Button } from '../../components/Button';
+import { useFocusEffect } from '@react-navigation/native';
 
 export const MyVehiclesScreen = ({ navigation }) => {
   const [vehicles, setVehicles] = useState([]);
   const [loading, setLoading] = useState(true);
+  const theme = useTheme();
+  const s = styles(theme);
 
-  useEffect(() => {
-    fetchMyVehicles();
-  }, []);
+  // Recarrega ao voltar para esta tela
+  useFocusEffect(
+    useCallback(() => {
+      fetchMyVehicles();
+    }, [])
+  );
 
   const fetchMyVehicles = async () => {
     try {
       setLoading(true);
-      // In real scenario: const response = await apiClient.get('/users/me/vehicles');
-      // For now mock empty list
-      setVehicles([]);
+      const response = await apiClient.get('/vehicles/my-vehicles');
+      setVehicles(response.data);
     } catch (e) {
       console.error(e);
+      setVehicles([]);
     } finally {
       setLoading(false);
     }
   };
 
   const renderItem = ({ item }) => (
-    <View style={styles.card}>
-      <View style={styles.cardHeader}>
-        <Text style={styles.vehicleName}>{item.brand} {item.model}</Text>
-        <Text style={styles.categoryBadge}>{item.category}</Text>
+    <View style={s.card}>
+      <View style={s.cardHeader}>
+        <Text style={s.vehicleName}>{item.brand} {item.model}</Text>
+        <Text style={s.categoryBadge}>{item.category}</Text>
       </View>
-      <Text style={styles.detailsText}>Placa: {item.licensePlate}</Text>
-      <Text style={styles.detailsText}>R$ {item.dailyRate} / dia</Text>
+      <Text style={s.detailsText}>Placa: {item.licensePlate}</Text>
+      <Text style={s.detailsText}>R$ {item.dailyRate} / dia</Text>
       
-      <View style={styles.actions}>
-        <TouchableOpacity style={styles.actionButton} onPress={() => navigation.navigate('Calendar', { vehicleId: item.id })}>
-          <Text style={styles.actionText}>Calendário</Text>
+      <View style={s.actions}>
+        <TouchableOpacity style={s.actionButton} onPress={() => navigation.navigate('Calendar', { vehicleId: item.id })}>
+          <Text style={s.actionText}>Calendário</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.actionButton}>
-          <Text style={styles.actionText}>Editar</Text>
+        <TouchableOpacity style={s.actionButton} onPress={() => navigation.navigate('EditVehicle', { vehicle: item })}>
+          <Text style={s.actionText}>Editar</Text>
         </TouchableOpacity>
       </View>
     </View>
   );
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Meus Veículos</Text>
+    <SafeAreaView style={s.container} edges={['top']}>
+      <Text style={s.title}>Meus Veículos</Text>
       
       {loading ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
+        <View style={s.center}>
+          <ActivityIndicator size="large" color={theme.colors.accent} />
         </View>
       ) : vehicles.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <Text style={styles.emptyText}>Você ainda não possui veículos cadastrados.</Text>
+        <View style={s.emptyContainer}>
+          <Text style={s.emptyText}>Você ainda não possui veículos cadastrados.</Text>
         </View>
       ) : (
         <FlatList
           data={vehicles}
           keyExtractor={item => item.id}
           renderItem={renderItem}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={s.list}
         />
       )}
 
-      <View style={styles.footer}>
+      <View style={s.footer}>
         <Button 
           title="Adicionar Veículo"
-          onPress={() => { /* Navigate to Add Vehicle */ }}
+          onPress={() => navigation.navigate('AddVehicle')}
         />
       </View>
-    </View>
+    </SafeAreaView>
   );
 };
 
-const styles = StyleSheet.create({
+const styles = (theme) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,
-    paddingTop: theme.spacing.xl,
   },
   center: {
     flex: 1,
@@ -90,6 +96,7 @@ const styles = StyleSheet.create({
   title: {
     ...theme.typography.h2,
     paddingHorizontal: theme.spacing.m,
+    paddingTop: theme.spacing.m,
     marginBottom: theme.spacing.m,
   },
   list: {

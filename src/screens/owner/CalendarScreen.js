@@ -1,17 +1,17 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Alert } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Calendar } from 'react-native-calendars';
-import { theme } from '../../theme';
+import { useTheme } from '../../theme';
 import { Button } from '../../components/Button';
 import { apiClient } from '../../api/client';
 
 export const CalendarScreen = ({ route, navigation }) => {
-  // Assuming vehicleId is passed via params
-  // const { vehicleId } = route.params;
-  const vehicleId = 'mocked-vehicle-id';
-
+  const { vehicleId } = route.params || {};
   const [selectedDates, setSelectedDates] = useState({});
   const [loading, setLoading] = useState(false);
+  const theme = useTheme();
+  const s = styles(theme);
 
   const handleDayPress = (day) => {
     const dateString = day.dateString;
@@ -20,7 +20,7 @@ export const CalendarScreen = ({ route, navigation }) => {
     if (newSelected[dateString]) {
       delete newSelected[dateString];
     } else {
-      newSelected[dateString] = { selected: true, selectedColor: theme.colors.primary };
+      newSelected[dateString] = { selected: true, selectedColor: theme.colors.accent };
     }
 
     setSelectedDates(newSelected);
@@ -36,7 +36,7 @@ export const CalendarScreen = ({ route, navigation }) => {
     try {
       setLoading(true);
       // Backend should accept a list of available dates
-      await apiClient.post(`/vehicles/${vehicleId}/availability`, { dates });
+      await apiClient.post(`/vehicles/${vehicleId}/availability`, { dates, available: true });
       Alert.alert('Sucesso', 'Dias de disponibilidade atualizados!');
       navigation.goBack();
     } catch (e) {
@@ -48,9 +48,9 @@ export const CalendarScreen = ({ route, navigation }) => {
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Dias Disponíveis</Text>
-      <Text style={styles.subtitle}>
+    <SafeAreaView style={s.container} edges={['top']}>
+      <Text style={s.title}>Dias Disponíveis</Text>
+      <Text style={s.subtitle}>
         Selecione os dias em que seu veículo estará disponível para locação no app.
       </Text>
 
@@ -58,29 +58,36 @@ export const CalendarScreen = ({ route, navigation }) => {
         onDayPress={handleDayPress}
         markedDates={selectedDates}
         theme={{
-          selectedDayBackgroundColor: theme.colors.primary,
+          backgroundColor: theme.colors.surface,
+          calendarBackground: theme.colors.surface,
+          textSectionTitleColor: theme.colors.textSecondary,
+          selectedDayBackgroundColor: theme.colors.accent,
+          selectedDayTextColor: '#FFFFFF',
           todayTextColor: theme.colors.accent,
-          arrowColor: theme.colors.primary,
+          dayTextColor: theme.colors.textPrimary,
+          textDisabledColor: theme.colors.textHint,
+          arrowColor: theme.colors.accent,
+          monthTextColor: theme.colors.textPrimary,
         }}
-        style={styles.calendar}
+        style={s.calendar}
       />
 
-      <View style={styles.footer}>
+      <View style={s.footer}>
         <Button 
           title="Salvar Disponibilidade" 
           onPress={handleSave} 
           loading={loading}
         />
       </View>
-    </View>
+    </SafeAreaView>
   );
 };
 
-const styles = StyleSheet.create({
+const styles = (theme) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.surface,
-    paddingTop: theme.spacing.xl,
+    paddingTop: theme.spacing.m,
   },
   title: {
     ...theme.typography.h2,

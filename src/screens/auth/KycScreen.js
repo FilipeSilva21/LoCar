@@ -1,49 +1,64 @@
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { theme } from '../../theme';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, Alert } from 'react-native';
+import { useTheme } from '../../theme';
 import { Button } from '../../components/Button';
 import { useAuthStore } from '../../store/useAuthStore';
 import { apiClient } from '../../api/client';
 
 export const KycScreen = ({ navigation }) => {
-  const { fetchProfile } = useAuthStore();
+  const { fetchProfile, user } = useAuthStore();
+  const [loading, setLoading] = useState(false);
+  const theme = useTheme();
+  const s = styles(theme);
 
   const handleSimulateKyc = async () => {
     // In a real scenario, this would launch idwall/CAF SDK
     // Here we just simulate an upload and request backend to approve (mock)
     try {
-      // We assume there's a webhook call, but since it's mock, we wait a bit and refresh profile
-      setTimeout(async () => {
-        await fetchProfile();
-      }, 2000);
+      setLoading(true);
+      
+      // Chamando o Webhook fake do backend para forçar a aprovação do usuário atual
+      await apiClient.post('/kyc/webhook', {
+        externalId: 'simulated-kyc-12345',
+        userId: user.id,
+        status: 'APPROVED',
+        analysisDetails: 'Aprovado via Simulação no App'
+      });
+
+      // Busca o perfil atualizado para o app reconhecer a mudança de status
+      await fetchProfile();
     } catch (e) {
       console.error(e);
+      Alert.alert('Erro', 'Não foi possível simular o KYC');
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Validação de Segurança</Text>
-        <Text style={styles.subtitle}>
+    <View style={s.container}>
+      <View style={s.header}>
+        <Text style={s.title}>Validação de Segurança</Text>
+        <Text style={s.subtitle}>
           Para garantir a segurança da comunidade LoCar, precisamos validar sua identidade antes de permitir aluguéis.
         </Text>
       </View>
       
-      <View style={styles.content}>
-        <Text style={styles.item}>📸 Tenha sua CNH em mãos</Text>
-        <Text style={styles.item}>🤳 Você precisará tirar uma selfie</Text>
+      <View style={s.content}>
+        <Text style={s.item}>📸 Tenha sua CNH em mãos</Text>
+        <Text style={s.item}>🤳 Você precisará tirar uma selfie</Text>
       </View>
 
       <Button 
         title="Iniciar Validação (Simulação)" 
         onPress={handleSimulateKyc}
+        loading={loading}
       />
     </View>
   );
 };
 
-const styles = StyleSheet.create({
+const styles = (theme) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.surface,

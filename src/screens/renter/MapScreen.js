@@ -1,13 +1,15 @@
-import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, Dimensions, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, StyleSheet, Dimensions, Text, ActivityIndicator, Alert } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
-import { theme } from '../../theme';
+import * as Location from 'expo-location';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTheme } from '../../theme';
 import { apiClient } from '../../api/client';
 import { Button } from '../../components/Button';
 
 const { width, height } = Dimensions.get('window');
 
-// Default coordinates (e.g. SP center)
+// Default coordinates (e.g. SP center) as fallback
 const DEFAULT_REGION = {
   latitude: -23.5505,
   longitude: -46.6333,
@@ -18,19 +20,47 @@ const DEFAULT_REGION = {
 export const MapScreen = ({ navigation }) => {
   const [vehicles, setVehicles] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [location, setLocation] = useState(null);
+  const mapRef = useRef(null);
+  const theme = useTheme();
+  const s = styles(theme);
 
   useEffect(() => {
-    fetchNearbyVehicles();
+    (async () => {
+      let { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permissão Negada', 'Precisamos de acesso ao GPS para mostrar carros próximos.');
+        fetchNearbyVehicles(DEFAULT_REGION.latitude, DEFAULT_REGION.longitude);
+        return;
+      }
+
+      try {
+        let currentLocation = await Location.getCurrentPositionAsync({});
+        setLocation(currentLocation.coords);
+        fetchNearbyVehicles(currentLocation.coords.latitude, currentLocation.coords.longitude);
+        
+        if (mapRef.current) {
+          mapRef.current.animateToRegion({
+            latitude: currentLocation.coords.latitude,
+            longitude: currentLocation.coords.longitude,
+            latitudeDelta: 0.0922,
+            longitudeDelta: 0.0421,
+          });
+        }
+      } catch (error) {
+        console.error("Error getting location", error);
+        fetchNearbyVehicles(DEFAULT_REGION.latitude, DEFAULT_REGION.longitude);
+      }
+    })();
   }, []);
 
-  const fetchNearbyVehicles = async () => {
+  const fetchNearbyVehicles = async (lat, lng) => {
     try {
       setLoading(true);
-      // Mock params: lat, lng, radiusKm
       const response = await apiClient.get('/vehicles/nearby', {
         params: {
-          lat: DEFAULT_REGION.latitude,
-          lng: DEFAULT_REGION.longitude,
+          lat: lat,
+          lng: lng,
           radiusKm: 15
         }
       });
@@ -42,12 +72,22 @@ export const MapScreen = ({ navigation }) => {
     }
   };
 
+  const handleRefresh = () => {
+    if (location) {
+      fetchNearbyVehicles(location.latitude, location.longitude);
+    } else {
+      fetchNearbyVehicles(DEFAULT_REGION.latitude, DEFAULT_REGION.longitude);
+    }
+  };
+
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={s.container} edges={['top']}>
       <MapView 
-        style={styles.map} 
+        ref={mapRef}
+        style={s.map} 
         initialRegion={DEFAULT_REGION}
         showsUserLocation={true}
+        showsMyLocationButton={true}
       >
         {vehicles.map((vehicle) => (
           <Marker
@@ -55,36 +95,37 @@ export const MapScreen = ({ navigation }) => {
             coordinate={{ latitude: vehicle.latitude, longitude: vehicle.longitude }}
             onPress={() => navigation.navigate('VehicleDetails', { vehicleId: vehicle.id })}
           >
-            <View style={styles.markerContainer}>
-              <Text style={styles.markerText}>R$ {vehicle.dailyRate}</Text>
+            <View style={s.markerContainer}>
+              <Text style={s.markerText}>R$ {vehicle.dailyRate}</Text>
             </View>
           </Marker>
         ))}
       </MapView>
       
       {/* Bottom overlay for quick actions or loading */}
-      <View style={styles.bottomOverlay}>
+      <View style={s.bottomOverlay}>
         {loading ? (
-          <ActivityIndicator size="small" color={theme.colors.primary} />
+          <ActivityIndicator size="small" color={theme.colors.accent} />
         ) : (
           <Button 
             title={`Encontrados ${vehicles.length} veículos próximos`}
-            onPress={fetchNearbyVehicles}
+            onPress={handleRefresh}
             variant="secondary"
           />
         )}
       </View>
-    </View>
+    </SafeAreaView>
   );
 };
 
-const styles = StyleSheet.create({
+const styles = (theme) => StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: theme.colors.background,
   },
   map: {
     width,
-    height,
+    flex: 1,
   },
   markerContainer: {
     backgroundColor: theme.colors.primary,
