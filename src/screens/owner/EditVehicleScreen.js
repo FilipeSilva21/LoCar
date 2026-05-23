@@ -4,27 +4,29 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme';
 import { Input } from '../../components/Input';
-import { Select } from '../../components/Select';
+import { Checkbox } from '../../components/Checkbox';
 import { Button } from '../../components/Button';
 import { apiClient } from '../../api/client';
 
 export const EditVehicleScreen = ({ route, navigation }) => {
   const { vehicle } = route.params;
   const [dailyRate, setDailyRate] = useState(String(vehicle.dailyRate || ''));
-  const [selectedCategory, setSelectedCategory] = useState(vehicle.category || '');
+  const [selectedCategories, setSelectedCategories] = useState(vehicle.selectedCategories || []);
   const [loading, setLoading] = useState(false);
   const theme = useTheme();
   const s = styles(theme);
 
-  // Eligible categories from the vehicle data
-  const categoryOptions = (vehicle.eligibleCategories || [vehicle.category]).map(cat => ({
-    label: cat,
-    value: cat,
-  }));
+  const toggleCategory = (cat) => {
+    if (selectedCategories.includes(cat)) {
+      setSelectedCategories(selectedCategories.filter(c => c !== cat));
+    } else {
+      setSelectedCategories([...selectedCategories, cat]);
+    }
+  };
 
   const handleSave = async () => {
-    if (!dailyRate || !selectedCategory) {
-      Alert.alert('Erro', 'Preencha todos os campos.');
+    if (!dailyRate || selectedCategories.length === 0) {
+      Alert.alert('Erro', 'Preencha o valor da diária e selecione pelo menos uma categoria.');
       return;
     }
 
@@ -32,7 +34,7 @@ export const EditVehicleScreen = ({ route, navigation }) => {
       setLoading(true);
       await apiClient.put(`/vehicles/${vehicle.id}`, {
         dailyRate: parseFloat(dailyRate),
-        selectedCategory,
+        selectedCategories,
       });
       Alert.alert('Sucesso', 'Veículo atualizado com sucesso!');
       navigation.goBack();
@@ -70,13 +72,22 @@ export const EditVehicleScreen = ({ route, navigation }) => {
             </View>
 
             <View style={s.form}>
-              <Select
-                label="Categoria"
-                placeholder="Selecione a categoria..."
-                options={categoryOptions}
-                value={selectedCategory}
-                onValueChange={setSelectedCategory}
-              />
+              <View style={s.categoryBox}>
+                <Text style={s.categoryLabel}>Categorias Autorizadas (Selecione uma ou mais):</Text>
+                <View style={s.checkboxContainer}>
+                  {(vehicle.eligibleCategories || []).map(cat => {
+                    const isSelected = selectedCategories.includes(cat);
+                    return (
+                      <Checkbox
+                        key={cat}
+                        label={cat}
+                        checked={isSelected}
+                        onChange={() => toggleCategory(cat)}
+                      />
+                    );
+                  })}
+                </View>
+              </View>
 
               <Input
                 label="Valor da Diária (R$)"
@@ -144,5 +155,18 @@ const styles = (theme) => StyleSheet.create({
     backgroundColor: theme.colors.surface,
     borderTopWidth: 1,
     borderTopColor: theme.colors.divider,
+  },
+  categoryBox: {
+    backgroundColor: theme.colors.background,
+    padding: theme.spacing.m,
+    borderRadius: theme.borderRadius.m,
+    marginBottom: theme.spacing.m,
+  },
+  categoryLabel: {
+    ...theme.typography.caption,
+    marginBottom: theme.spacing.s,
+  },
+  checkboxContainer: {
+    marginTop: theme.spacing.s,
   },
 });

@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, Alert, KeyboardAvoidingView, Platform, TouchableWithoutFeedback, Keyboard } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Alert, KeyboardAvoidingView, Platform, TouchableWithoutFeedback, Keyboard, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme';
 import { Input } from '../../components/Input';
 import { Select } from '../../components/Select';
+import { Checkbox } from '../../components/Checkbox';
 import { Button } from '../../components/Button';
 import { apiClient } from '../../api/client';
 
@@ -25,7 +26,8 @@ export const AddVehicleScreen = ({ navigation }) => {
   const [loadingCategory, setLoadingCategory] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const [suggestedCategory, setSuggestedCategory] = useState(null);
+  const [eligibleCategories, setEligibleCategories] = useState([]);
+  const [selectedCategories, setSelectedCategories] = useState([]);
 
   const theme = useTheme();
   const s = styles(theme);
@@ -54,7 +56,8 @@ export const AddVehicleScreen = ({ navigation }) => {
     setSelectedYearCode('');
     setModels([]);
     setYears([]);
-    setSuggestedCategory(null);
+    setEligibleCategories([]);
+    setSelectedCategories([]);
 
     if (!code) return;
 
@@ -74,7 +77,8 @@ export const AddVehicleScreen = ({ navigation }) => {
     setSelectedModelCode(code);
     setSelectedYearCode('');
     setYears([]);
-    setSuggestedCategory(null);
+    setEligibleCategories([]);
+    setSelectedCategories([]);
 
     if (!code) return;
 
@@ -90,9 +94,53 @@ export const AddVehicleScreen = ({ navigation }) => {
     }
   };
 
-  const handleYearChange = (code) => {
+  const handleYearChange = async (code) => {
     setSelectedYearCode(code);
-    setSuggestedCategory(null);
+    setEligibleCategories([]);
+    setSelectedCategories([]);
+
+    if (!code) return;
+
+    const b = brands.find(x => (x.codigo || x.code) === selectedBrandCode);
+    const m = models.find(x => (x.codigo || x.code) === selectedModelCode);
+    const y = years.find(x => (x.codigo || x.code) === code);
+
+    let yearNum = 0;
+    const yName = y ? (y.nome || y.name) : '';
+    if (yName) {
+      const match = yName.match(/\d{4}/);
+      if (match) yearNum = parseInt(match[0], 10);
+    }
+
+    if (!b || !m || !yearNum) return;
+
+    try {
+      setLoadingCategory(true);
+      const res = await apiClient.get('/vehicles/categories/suggest', {
+        params: {
+          brand: b.nome || b.name,
+          model: m.nome || m.name,
+          year: yearNum
+        }
+      });
+      setEligibleCategories(res.data.eligibleCategories || []);
+      if (res.data.recommendedCategory) {
+        setSelectedCategories([res.data.recommendedCategory]);
+      }
+    } catch (e) {
+      console.error('Erro ao buscar categorias:', e);
+      Alert.alert('Erro', 'Não foi possível buscar categorias autorizadas.');
+    } finally {
+      setLoadingCategory(false);
+    }
+  };
+
+  const toggleCategory = (cat) => {
+    if (selectedCategories.includes(cat)) {
+      setSelectedCategories(selectedCategories.filter(c => c !== cat));
+    } else {
+      setSelectedCategories([...selectedCategories, cat]);
+    }
   };
 
   // Convert states to options
@@ -121,39 +169,11 @@ export const AddVehicleScreen = ({ navigation }) => {
     };
   };
 
-  const handleSuggestCategory = async () => {
-    const { brandName, modelName, yearNum } = getSelectedNames();
-
-    if (!brandName || !modelName || !yearNum) {
-      Alert.alert('Aviso', 'Preencha marca, modelo e ano primeiro.');
-      return;
-    }
-
-    try {
-      setLoadingCategory(true);
-      const res = await apiClient.get('/vehicles/categories/suggest', {
-        params: {
-          brand: brandName,
-          model: modelName,
-          year: yearNum
-        }
-      });
-      setSuggestedCategory(res.data.recommendedCategory);
-      //const priceMsg = res.data.fipePrice ? `\nValor FIPE: R$ ${res.data.fipePrice}` : '';
-      Alert.alert('Categoria Sugerida', `Categoria: ${res.data.recommendedCategory}`);
-    } catch (e) {
-      console.error('Erro ao sugerir categoria:', e);
-      Alert.alert('Erro', 'Não foi possível sugerir uma categoria.');
-    } finally {
-      setLoadingCategory(false);
-    }
-  };
-
   const handleSave = async () => {
     const { brandName, modelName, yearNum } = getSelectedNames();
 
-    if (!brandName || !modelName || !yearNum || !licensePlate || !dailyRate || !suggestedCategory) {
-      Alert.alert('Erro', 'Preencha todos os campos e obtenha a sugestão de categoria.');
+    if (!brandName || !modelName || !yearNum || !licensePlate || !dailyRate || selectedCategories.length === 0) {
+      Alert.alert('Erro', 'Preencha todos os campos e selecione pelo menos uma categoria.');
       return;
     }
 
@@ -165,7 +185,9 @@ export const AddVehicleScreen = ({ navigation }) => {
         year: yearNum,
         licensePlate,
         dailyRate: parseFloat(dailyRate),
-        selectedCategory: suggestedCategory // O request DTO usa "selectedCategory"
+        selectedCategories,
+        latitude: -23.5505, // TODO: Get actual user location
+        longitude: -46.6333 // TODO: Get actual user location
       });
       Alert.alert('Sucesso', 'Veículo cadastrado!');
       navigation.goBack();
@@ -217,17 +239,26 @@ export const AddVehicleScreen = ({ navigation }) => {
                 loading={loadingYears}
               />
 
-              <View style={s.categoryBox}>
-                <Text style={s.categoryLabel}>Categoria do Veículo:</Text>
-                <Text style={s.categoryValue}>{suggestedCategory || 'Não definida'}</Text>
-                <Button
-                  title="Sugerir Categoria"
-                  variant="secondary"
-                  onPress={handleSuggestCategory}
-                  loading={loadingCategory}
-                  disabled={!selectedBrandCode || !selectedModelCode || !selectedYearCode}
-                />
-              </View>
+              {loadingCategory ? (
+                <Text style={s.categoryLabel}>Buscando categorias permitidas...</Text>
+              ) : eligibleCategories.length > 0 ? (
+                <View style={s.categoryBox}>
+                  <Text style={s.categoryLabel}>Categorias Autorizadas (Selecione uma ou mais):</Text>
+                  <View style={s.checkboxContainer}>
+                    {eligibleCategories.map(cat => {
+                      const isSelected = selectedCategories.includes(cat);
+                      return (
+                        <Checkbox
+                          key={cat}
+                          label={cat}
+                          checked={isSelected}
+                          onChange={() => toggleCategory(cat)}
+                        />
+                      );
+                    })}
+                  </View>
+                </View>
+              ) : null}
 
               <Input label="Placa" placeholder="Ex: ABC1D23" autoCapitalize="characters" value={licensePlate} onChangeText={setLicensePlate} />
               <Input label="Valor da Diária (R$)" placeholder="Ex: 150.00" keyboardType="decimal-pad" value={dailyRate} onChangeText={setDailyRate} />
@@ -272,11 +303,10 @@ const styles = (theme) => StyleSheet.create({
   },
   categoryLabel: {
     ...theme.typography.caption,
+    marginBottom: theme.spacing.s,
   },
-  categoryValue: {
-    ...theme.typography.h3,
-    marginBottom: theme.spacing.m,
-    color: theme.colors.accent,
+  checkboxContainer: {
+    marginTop: theme.spacing.s,
   },
   footer: {
     position: 'absolute',
